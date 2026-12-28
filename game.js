@@ -41,6 +41,12 @@ const state = {
   controlsReversed: false,
   reverseInterval: 5, // seconds between control switches
   reverseTimer: 5,
+  effect: {
+    flashAlpha: 0,
+    flashColor: '#ef4444',
+    bannerText: '',
+    bannerTimer: 0,
+  },
   keys: {
     left: false,
     right: false,
@@ -127,6 +133,22 @@ function update(dt) {
   if (state.reverseTimer <= 0) {
     state.controlsReversed = !state.controlsReversed;
     state.reverseTimer += state.reverseInterval;
+
+    // Trigger screen flash and banner notification
+    state.effect.flashAlpha = 0.35;
+    state.effect.flashColor = state.controlsReversed ? '#ef4444' : '#22c55e';
+    state.effect.bannerText = state.controlsReversed
+      ? 'CONTROLS REVERSED!'
+      : 'CONTROLS NORMAL';
+    state.effect.bannerTimer = 1.2;
+  }
+
+  // Fade out screen effects
+  if (state.effect.flashAlpha > 0) {
+    state.effect.flashAlpha = Math.max(0, state.effect.flashAlpha - dt * 0.9);
+  }
+  if (state.effect.bannerTimer > 0) {
+    state.effect.bannerTimer = Math.max(0, state.effect.bannerTimer - dt);
   }
 
   // Smooth horizontal movement with acceleration and deceleration
@@ -362,6 +384,15 @@ function drawPlayer() {
   const { player } = state;
   const { x, y, width, height, facing } = player;
 
+  // Reversed-mode aura around player
+  if (state.controlsReversed) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.75)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x - 3, y - 3, width + 6, height + 6);
+    ctx.restore();
+  }
+
   // Body
   ctx.fillStyle = '#38bdf8';
   ctx.beginPath();
@@ -394,6 +425,27 @@ function render() {
   drawPlatforms();
   drawObstacles();
   drawPlayer();
+
+  // Screen flash effect on control switch
+  if (state.effect.flashAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = state.effect.flashAlpha;
+    ctx.fillStyle = state.effect.flashColor;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.restore();
+  }
+
+  // Center banner notification on control switch
+  if (state.effect.bannerTimer > 0) {
+    const alpha = Math.min(1, state.effect.bannerTimer / 0.4);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = state.controlsReversed ? '#fca5a5' : '#86efac';
+    ctx.fillText(state.effect.bannerText, GAME_WIDTH / 2, 92);
+    ctx.restore();
+  }
 
   // Draw HUD
   ctx.fillStyle = '#f8fafc';
