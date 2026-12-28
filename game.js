@@ -13,10 +13,11 @@ const environment = {
     height: 64,
   },
   platforms: [
-    { x: 90, y: 430, width: 150, height: 20 },
-    { x: 310, y: 350, width: 170, height: 20 },
-    { x: 550, y: 270, width: 160, height: 20 },
-    { x: 240, y: 200, width: 140, height: 20 },
+    { x: 90, y: 440, width: 150, height: 20 },
+    { x: 300, y: 365, width: 165, height: 20 },
+    { x: 530, y: 290, width: 170, height: 20 },
+    { x: 260, y: 215, width: 150, height: 20 },
+    { x: 60, y: 150, width: 130, height: 20 },
   ],
   obstacles: [
     // Ground spikes
@@ -88,6 +89,30 @@ window.addEventListener('blur', () => {
 });
 
 /**
+ * Check AABB overlap between two rectangles.
+ */
+function rectsOverlap(a, b) {
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
+
+/**
+ * Reset player to the starting position.
+ */
+function resetPlayer() {
+  const { player } = state;
+  player.x = 60;
+  player.y = environment.ground.y - player.height;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = true;
+}
+
+/**
  * Update game state.
  * @param {number} dt - Delta time in seconds since the last frame.
  */
@@ -124,6 +149,19 @@ function update(dt) {
     player.vx = 0;
   }
 
+  // Horizontal collision against solid crates
+  for (const obstacle of environment.obstacles) {
+    if (obstacle.type !== 'crate') continue;
+    if (rectsOverlap(player, obstacle)) {
+      if (player.vx > 0) {
+        player.x = obstacle.x - player.width;
+      } else if (player.vx < 0) {
+        player.x = obstacle.x + obstacle.width;
+      }
+      player.vx = 0;
+    }
+  }
+
   // Jumping
   if (keys.jump && player.onGround) {
     player.vy = player.jumpForce;
@@ -143,7 +181,7 @@ function update(dt) {
         player.x + player.width > platform.x &&
         player.x < platform.x + platform.width;
       const crossedTop =
-        prevBottom <= platform.y &&
+        prevBottom <= platform.y + 4 &&
         player.y + player.height >= platform.y;
 
       if (overlapsX && crossedTop) {
@@ -155,11 +193,41 @@ function update(dt) {
     }
   }
 
+  // Vertical collision against solid crates
+  for (const obstacle of environment.obstacles) {
+    if (obstacle.type !== 'crate') continue;
+    if (rectsOverlap(player, obstacle)) {
+      if (player.vy > 0) {
+        player.y = obstacle.y - player.height;
+        player.vy = 0;
+        player.onGround = true;
+      } else if (player.vy < 0) {
+        player.y = obstacle.y + obstacle.height;
+        player.vy = 0;
+      }
+    }
+  }
+
   // Ground landing
   if (player.y + player.height >= environment.ground.y) {
     player.y = environment.ground.y - player.height;
     player.vy = 0;
     player.onGround = true;
+  }
+
+  // Hazard collision (spikes)
+  for (const obstacle of environment.obstacles) {
+    if (obstacle.type !== 'spikes') continue;
+    const spikeBox = {
+      x: obstacle.x + 4,
+      y: obstacle.y - obstacle.height + 4,
+      width: obstacle.width - 8,
+      height: obstacle.height - 4,
+    };
+    if (rectsOverlap(player, spikeBox)) {
+      resetPlayer();
+      break;
+    }
   }
 
   for (const cloud of environment.clouds) {
