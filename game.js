@@ -3,49 +3,99 @@ const ctx = canvas.getContext('2d');
 
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
-const LEVEL_WIDTH = 2400;
 
-// Environment definition
+// Level definitions
+const levels = [
+  {
+    name: 'Level 1: Tutorial',
+    width: 2400,
+    reverseInterval: 5,
+    platforms: [
+      // Tutorial zone (easy, wide, low steps)
+      { x: 240, y: 465, width: 180, height: 20 },
+      { x: 470, y: 400, width: 180, height: 20 },
+      { x: 700, y: 335, width: 180, height: 20 },
+      // Main level platforms
+      { x: 960, y: 380, width: 165, height: 20 },
+      { x: 1200, y: 300, width: 170, height: 20 },
+      { x: 1450, y: 230, width: 160, height: 20 },
+      { x: 1690, y: 330, width: 170, height: 20 },
+      { x: 1940, y: 250, width: 180, height: 20 },
+    ],
+    signs: [
+      { x: 80, y: GAME_HEIGHT - 110, text: 'Move: A / D or ← / →' },
+      { x: 265, y: 425, text: 'Jump: Space / W / ↑' },
+      { x: 495, y: 360, text: 'Watch timer: Controls Reverse!' },
+    ],
+    obstacles: [
+      { type: 'spikes', x: 940, y: GAME_HEIGHT - 64, width: 64, height: 20 },
+      { type: 'spikes', x: 1420, y: GAME_HEIGHT - 64, width: 64, height: 20 },
+      { type: 'spikes', x: 1900, y: GAME_HEIGHT - 64, width: 80, height: 20 },
+      { type: 'crate', x: 1120, y: GAME_HEIGHT - 104, width: 40, height: 40 },
+      { type: 'crate', x: 1600, y: 290, width: 36, height: 40 },
+      { type: 'crate', x: 2040, y: 210, width: 40, height: 40 },
+    ],
+    finish: {
+      x: 2240,
+      y: GAME_HEIGHT - 64 - 80,
+      width: 40,
+      height: 80,
+    },
+  },
+  {
+    name: 'Level 2: Reverse Gauntlet',
+    width: 2800,
+    reverseInterval: 3, // More frequent reverse-control switches
+    platforms: [
+      { x: 200, y: 455, width: 120, height: 20 },
+      { x: 410, y: 375, width: 110, height: 20 },
+      { x: 615, y: 295, width: 105, height: 20 },
+      { x: 830, y: 220, width: 100, height: 20 },
+      { x: 1040, y: 300, width: 110, height: 20 },
+      { x: 1260, y: 220, width: 100, height: 20 },
+      { x: 1480, y: 155, width: 110, height: 20 },
+      { x: 1710, y: 260, width: 105, height: 20 },
+      { x: 1930, y: 190, width: 100, height: 20 },
+      { x: 2150, y: 295, width: 115, height: 20 },
+      { x: 2380, y: 220, width: 120, height: 20 },
+    ],
+    signs: [
+      { x: 60, y: GAME_HEIGHT - 110, text: 'Level 2: Faster Reverse (3s)!' },
+    ],
+    obstacles: [
+      { type: 'spikes', x: 330, y: GAME_HEIGHT - 64, width: 80, height: 20 },
+      { type: 'spikes', x: 540, y: GAME_HEIGHT - 64, width: 96, height: 20 },
+      { type: 'spikes', x: 800, y: GAME_HEIGHT - 64, width: 112, height: 20 },
+      { type: 'spikes', x: 1180, y: GAME_HEIGHT - 64, width: 96, height: 20 },
+      { type: 'spikes', x: 1620, y: GAME_HEIGHT - 64, width: 112, height: 20 },
+      { type: 'spikes', x: 2050, y: GAME_HEIGHT - 64, width: 96, height: 20 },
+      { type: 'spikes', x: 2450, y: GAME_HEIGHT - 64, width: 80, height: 20 },
+      { type: 'crate', x: 455, y: 335, width: 32, height: 40 },
+      { type: 'crate', x: 1075, y: 260, width: 32, height: 40 },
+      { type: 'crate', x: 1745, y: 220, width: 32, height: 40 },
+      { type: 'crate', x: 2420, y: 180, width: 32, height: 40 },
+    ],
+    finish: {
+      x: 2660,
+      y: GAME_HEIGHT - 64 - 80,
+      width: 40,
+      height: 80,
+    },
+  },
+];
+
+// Active environment (populated by loadLevel)
 const environment = {
   ground: {
     x: 0,
     y: GAME_HEIGHT - 64,
-    width: LEVEL_WIDTH,
+    width: levels[0].width,
     height: 64,
   },
-  platforms: [
-    // Tutorial zone (easy, wide, low steps)
-    { x: 240, y: 465, width: 180, height: 20 },
-    { x: 470, y: 400, width: 180, height: 20 },
-    { x: 700, y: 335, width: 180, height: 20 },
-    // Main level platforms
-    { x: 960, y: 380, width: 165, height: 20 },
-    { x: 1200, y: 300, width: 170, height: 20 },
-    { x: 1450, y: 230, width: 160, height: 20 },
-    { x: 1690, y: 330, width: 170, height: 20 },
-    { x: 1940, y: 250, width: 180, height: 20 },
-  ],
-  signs: [
-    { x: 80, y: GAME_HEIGHT - 110, text: 'Move: A / D or ← / →' },
-    { x: 265, y: 425, text: 'Jump: Space / W / ↑' },
-    { x: 495, y: 360, text: 'Watch timer: Controls Reverse!' },
-  ],
-  obstacles: [
-    // Ground spikes (placed after the tutorial zone)
-    { type: 'spikes', x: 940, y: GAME_HEIGHT - 64, width: 64, height: 20 },
-    { type: 'spikes', x: 1420, y: GAME_HEIGHT - 64, width: 64, height: 20 },
-    { type: 'spikes', x: 1900, y: GAME_HEIGHT - 64, width: 80, height: 20 },
-    // Solid crate obstacles
-    { type: 'crate', x: 1120, y: GAME_HEIGHT - 104, width: 40, height: 40 },
-    { type: 'crate', x: 1600, y: 290, width: 36, height: 40 },
-    { type: 'crate', x: 2040, y: 210, width: 40, height: 40 },
-  ],
-  finish: {
-    x: 2240,
-    y: GAME_HEIGHT - 64 - 80,
-    width: 40,
-    height: 80,
-  },
+  platforms: [],
+  signs: [],
+  obstacles: [],
+  finish: null,
   clouds: [
     { x: 100, y: 80, scale: 1.0, speed: 14 },
     { x: 380, y: 120, scale: 0.8, speed: 10 },
@@ -57,6 +107,8 @@ const environment = {
 const state = {
   lastTime: 0,
   fps: 0,
+  currentLevelIndex: 0,
+  levelWidth: levels[0].width,
   levelCompleted: false,
   camera: {
     x: 0,
@@ -108,8 +160,11 @@ window.addEventListener('keydown', (e) => {
     state.keys.jump = true;
   }
   if ((e.code === 'KeyR' || e.code === 'Enter') && state.levelCompleted) {
-    state.levelCompleted = false;
-    resetPlayer();
+    const nextIndex =
+      state.currentLevelIndex + 1 < levels.length
+        ? state.currentLevelIndex + 1
+        : 0;
+    loadLevel(nextIndex);
   }
 });
 
@@ -147,6 +202,29 @@ function resetPlayer() {
   player.vx = 0;
   player.vy = 0;
   player.onGround = true;
+}
+
+/**
+ * Load a level by index and reset state.
+ * @param {number} index
+ */
+function loadLevel(index) {
+  const level = levels[index];
+  state.currentLevelIndex = index;
+  state.levelWidth = level.width;
+  state.levelCompleted = false;
+  state.controlsReversed = false;
+  state.reverseInterval = level.reverseInterval;
+  state.reverseTimer = level.reverseInterval;
+  state.camera.x = 0;
+
+  environment.ground.width = level.width;
+  environment.platforms = level.platforms;
+  environment.signs = level.signs;
+  environment.obstacles = level.obstacles;
+  environment.finish = level.finish;
+
+  resetPlayer();
 }
 
 /**
@@ -209,8 +287,8 @@ function update(dt) {
   if (player.x < 0) {
     player.x = 0;
     player.vx = 0;
-  } else if (player.x + player.width > LEVEL_WIDTH) {
-    player.x = LEVEL_WIDTH - player.width;
+  } else if (player.x + player.width > state.levelWidth) {
+    player.x = state.levelWidth - player.width;
     player.vx = 0;
   }
 
@@ -314,7 +392,7 @@ function update(dt) {
   const targetCameraX = Math.max(
     0,
     Math.min(
-      LEVEL_WIDTH - GAME_WIDTH,
+      state.levelWidth - GAME_WIDTH,
       player.x + player.width / 2 - GAME_WIDTH / 2
     )
   );
@@ -356,7 +434,7 @@ function drawBackground() {
   const targetCameraX = Math.max(
     0,
     Math.min(
-      LEVEL_WIDTH - GAME_WIDTH,
+      state.levelWidth - GAME_WIDTH,
       player.x + player.width / 2 - GAME_WIDTH / 2
     )
   );
@@ -568,7 +646,11 @@ function render() {
   // Draw HUD
   ctx.fillStyle = '#f8fafc';
   ctx.font = '16px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`FPS: ${Math.round(state.fps)}`, 16, 28);
+  ctx.fillText(
+    `${levels[state.currentLevelIndex].name}  |  FPS: ${Math.round(state.fps)}`,
+    16,
+    28
+  );
 
   const statusText = state.controlsReversed ? 'REVERSED' : 'NORMAL';
   ctx.fillStyle = state.controlsReversed ? '#f87171' : '#4ade80';
@@ -580,6 +662,7 @@ function render() {
 
   // Level completed overlay
   if (state.levelCompleted) {
+    const hasNextLevel = state.currentLevelIndex + 1 < levels.length;
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -592,7 +675,9 @@ function render() {
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '18px system-ui, -apple-system, sans-serif';
     ctx.fillText(
-      'Press R or Enter to play again',
+      hasNextLevel
+        ? 'Press R or Enter for Level 2'
+        : 'All levels complete! Press R or Enter to play again',
       GAME_WIDTH / 2,
       GAME_HEIGHT / 2 + 28
     );
@@ -622,5 +707,6 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
-// Initialize and start the game loop
+// Initialize Level 1 and start the game loop
+loadLevel(0);
 requestAnimationFrame(gameLoop);
