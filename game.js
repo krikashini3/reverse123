@@ -10,6 +10,7 @@ const levels = [
     name: 'Level 1: Tutorial',
     width: 2400,
     reverseInterval: 5,
+    timeLimit: 60,
     platforms: [
       // Tutorial zone (easy, wide, low steps)
       { x: 240, y: 465, width: 180, height: 20 },
@@ -46,6 +47,7 @@ const levels = [
     name: 'Level 2: Reverse Gauntlet',
     width: 2800,
     reverseInterval: 3, // More frequent reverse-control switches
+    timeLimit: 75,
     platforms: [
       { x: 200, y: 455, width: 120, height: 20 },
       { x: 410, y: 375, width: 110, height: 20 },
@@ -144,6 +146,9 @@ const state = {
   currentLevelIndex: 0,
   levelWidth: levels[0].width,
   levelCompleted: false,
+  score: 0,
+  maxProgressX: 60,
+  timeRemaining: levels[0].timeLimit,
   camera: {
     x: 0,
     lerp: 8,
@@ -247,6 +252,11 @@ function loadLevel(index) {
   state.currentLevelIndex = index;
   state.levelWidth = level.width;
   state.levelCompleted = false;
+  state.maxProgressX = 60;
+  state.timeRemaining = level.timeLimit;
+  if (index === 0) {
+    state.score = 0;
+  }
   state.controlsReversed = false;
   state.reverseInterval = level.reverseInterval;
   state.reverseTimer = level.reverseInterval;
@@ -269,6 +279,13 @@ function update(dt) {
   const { player, keys } = state;
 
   if (state.levelCompleted) {
+    return;
+  }
+
+  // Level countdown timer
+  state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+  if (state.timeRemaining <= 0) {
+    loadLevel(state.currentLevelIndex);
     return;
   }
 
@@ -446,9 +463,16 @@ function update(dt) {
     }
   }
 
+  // Update score based on forward progress
+  if (player.x > state.maxProgressX) {
+    state.score += Math.floor((player.x - state.maxProgressX) * 0.5);
+    state.maxProgressX = player.x;
+  }
+
   // Finish point collision
   if (rectsOverlap(player, environment.finish)) {
     state.levelCompleted = true;
+    state.score += 500 + Math.round(state.timeRemaining) * 10;
     player.vx = 0;
     player.vy = 0;
   }
@@ -727,21 +751,28 @@ function render() {
   }
 
   // Draw HUD
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.fillRect(10, 10, 430, 62);
+
+  ctx.font = 'bold 15px system-ui, -apple-system, sans-serif';
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '16px system-ui, -apple-system, sans-serif';
-  ctx.fillText(
-    `${levels[state.currentLevelIndex].name}  |  FPS: ${Math.round(state.fps)}`,
-    16,
-    28
-  );
+  ctx.fillText(levels[state.currentLevelIndex].name, 20, 32);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText(`Score: ${state.score}`, 220, 32);
+
+  ctx.fillStyle = state.timeRemaining <= 10 ? '#f87171' : '#f8fafc';
+  ctx.fillText(`Time: ${Math.ceil(state.timeRemaining)}s`, 335, 32);
 
   const statusText = state.controlsReversed ? 'REVERSED' : 'NORMAL';
   ctx.fillStyle = state.controlsReversed ? '#f87171' : '#4ade80';
   ctx.fillText(
     `Controls: ${statusText} (${state.reverseTimer.toFixed(1)}s)`,
-    16,
-    52
+    20,
+    58
   );
+  ctx.restore();
 
   // Level completed overlay
   if (state.levelCompleted) {
