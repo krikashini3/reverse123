@@ -776,41 +776,56 @@ function drawFinish() {
 function drawPlayer() {
   const { player } = state;
   const { x, y, width, height, facing } = player;
+  const isMoving = player.onGround && Math.abs(player.vx) > 20;
+  const bob = isMoving ? Math.abs(Math.sin(player.animTime)) * -2 : 0;
+  const stride = isMoving ? Math.sin(player.animTime) * 3.5 : 0;
+  const py = y + bob;
 
   // Reversed-mode aura around player
   if (state.controlsReversed) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.75)';
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.8)';
     ctx.lineWidth = 3;
-    ctx.strokeRect(x - 3, y - 3, width + 6, height + 6);
+    ctx.strokeRect(x - 3, py - 3, width + 6, height + 6);
     ctx.restore();
   }
 
-  // Body
-  ctx.fillStyle = '#38bdf8';
+  // Trailing scarf accent
+  ctx.fillStyle = '#f43f5e';
+  const scarfX = facing === 1 ? x - 6 : x + width - 2;
   ctx.beginPath();
-  ctx.roundRect(x, y + 12, width, height - 18, 6);
+  ctx.roundRect(scarfX, py + 14, 8, 10 + (isMoving ? 3 : 0), 3);
   ctx.fill();
 
-  // Head
+  // Body
+  ctx.fillStyle = '#0ea5e9';
+  ctx.beginPath();
+  ctx.roundRect(x, py + 12, width, height - 18, 6);
+  ctx.fill();
+
+  // Head / Helmet
   ctx.fillStyle = '#bae6fd';
   ctx.beginPath();
-  ctx.roundRect(x + 2, y, width - 4, 20, 6);
+  ctx.roundRect(x + 2, py, width - 4, 20, 6);
   ctx.fill();
 
-  // Visor / eyes facing movement direction
+  // Visor & eye highlight facing movement direction
   ctx.fillStyle = '#0f172a';
   const eyeX = facing === 1 ? x + width - 13 : x + 5;
-  ctx.fillRect(eyeX, y + 6, 8, 5);
+  ctx.fillRect(eyeX, py + 6, 8, 5);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(eyeX + (facing === 1 ? 4 : 1), py + 7, 3, 2);
+
+  // Swinging arm
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.roundRect(x + width / 2 - 3 - stride * 0.6, py + 18, 6, 12, 3);
+  ctx.fill();
 
   // Boots (animated stride when running)
-  const stride =
-    player.onGround && Math.abs(player.vx) > 20
-      ? Math.sin(player.animTime) * 3
-      : 0;
-  ctx.fillStyle = '#0284c7';
-  ctx.fillRect(x + 3 + stride, y + height - 8, 10, 8);
-  ctx.fillRect(x + width - 13 - stride, y + height - 8, 10, 8);
+  ctx.fillStyle = '#0369a1';
+  ctx.fillRect(x + 3 + stride, py + height - 8, 10, 8);
+  ctx.fillRect(x + width - 13 - stride, py + height - 8, 10, 8);
 }
 
 /**
