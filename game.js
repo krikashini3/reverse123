@@ -528,28 +528,54 @@ function update(dt) {
 }
 
 /**
- * Draw the sky, distant hills, and drifting clouds.
+ * Draw the colourful sky, sun, distant mountains, hills, and drifting clouds.
  */
 function drawBackground() {
   const skyGradient = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
-  skyGradient.addColorStop(0, '#0f172a');
-  skyGradient.addColorStop(0.65, '#1e3a5f');
-  skyGradient.addColorStop(1, '#334155');
+  skyGradient.addColorStop(0, '#1e1b4b');
+  skyGradient.addColorStop(0.45, '#6d28d9');
+  skyGradient.addColorStop(0.8, '#ec4899');
+  skyGradient.addColorStop(1, '#fb923c');
   ctx.fillStyle = skyGradient;
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  // Distant hills
-  ctx.fillStyle = '#1e293b';
+  // Glowing sun
+  ctx.save();
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+  ctx.beginPath();
+  ctx.arc(640, 115, 58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(640, 115, 36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Distant mountains
+  ctx.fillStyle = '#312e81';
   ctx.beginPath();
   ctx.moveTo(0, GAME_HEIGHT - 64);
-  ctx.quadraticCurveTo(140, 390, 290, GAME_HEIGHT - 64);
-  ctx.quadraticCurveTo(450, 360, 620, GAME_HEIGHT - 64);
-  ctx.quadraticCurveTo(720, 410, GAME_WIDTH, GAME_HEIGHT - 64);
+  ctx.lineTo(130, 310);
+  ctx.lineTo(270, GAME_HEIGHT - 64);
+  ctx.lineTo(420, 270);
+  ctx.lineTo(590, GAME_HEIGHT - 64);
+  ctx.lineTo(720, 325);
+  ctx.lineTo(GAME_WIDTH, GAME_HEIGHT - 64);
+  ctx.closePath();
+  ctx.fill();
+
+  // Foreground rolling hills
+  ctx.fillStyle = '#4c1d95';
+  ctx.beginPath();
+  ctx.moveTo(0, GAME_HEIGHT - 64);
+  ctx.quadraticCurveTo(150, 395, 310, GAME_HEIGHT - 64);
+  ctx.quadraticCurveTo(470, 365, 640, GAME_HEIGHT - 64);
+  ctx.quadraticCurveTo(730, 415, GAME_WIDTH, GAME_HEIGHT - 64);
   ctx.closePath();
   ctx.fill();
 
   // Clouds
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.14)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
   // Smoothly scroll camera to keep player centered within level bounds
   const targetCameraX = Math.max(
     0,
@@ -572,16 +598,25 @@ function drawBackground() {
 }
 
 /**
- * Draw the ground with a grass top layer.
+ * Draw the ground with earthy soil and a vibrant grass top layer.
  */
 function drawGround() {
   const { ground } = environment;
-  ctx.fillStyle = '#475569';
+  ctx.fillStyle = '#78350f';
   ctx.fillRect(ground.x, ground.y, ground.width, ground.height);
 
-  // Top grass/trim
-  ctx.fillStyle = '#22c55e';
-  ctx.fillRect(ground.x, ground.y, ground.width, 10);
+  // Subtle soil bricks/pebbles
+  ctx.fillStyle = '#92400e';
+  for (let gx = 20; gx < ground.width; gx += 90) {
+    ctx.fillRect(gx, ground.y + 22, 34, 10);
+    ctx.fillRect(gx + 44, ground.y + 40, 28, 10);
+  }
+
+  // Top grass layers
+  ctx.fillStyle = '#16a34a';
+  ctx.fillRect(ground.x, ground.y, ground.width, 12);
+  ctx.fillStyle = '#4ade80';
+  ctx.fillRect(ground.x, ground.y, ground.width, 4);
 }
 
 /**
@@ -611,17 +646,48 @@ function drawSigns() {
 }
 
 /**
- * Draw elevated platforms.
+ * Draw decorative bushes and flowers along the ground.
+ */
+function drawDecorations() {
+  const groundY = environment.ground.y;
+  for (let x = 140; x < state.levelWidth - 100; x += 260) {
+    // Bush
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.arc(x, groundY - 8, 16, 0, Math.PI * 2);
+    ctx.arc(x + 16, groundY - 12, 18, 0, Math.PI * 2);
+    ctx.arc(x + 32, groundY - 8, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small flowers
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath();
+    ctx.arc(x + 65, groundY - 6, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(x + 82, groundY - 8, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Draw elevated platforms with colourful accents.
  */
 function drawPlatforms() {
-  for (const platform of environment.platforms) {
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+  const trimColors = ['#38bdf8', '#f59e0b', '#a855f7', '#ec4899'];
+  environment.platforms.forEach((platform, idx) => {
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.roundRect(platform.x, platform.y, platform.width, platform.height, 6);
+    ctx.fill();
 
-    // Top highlight
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(platform.x, platform.y, platform.width, 5);
-  }
+    // Colourful top highlight
+    ctx.fillStyle = trimColors[idx % trimColors.length];
+    ctx.beginPath();
+    ctx.roundRect(platform.x, platform.y, platform.width, 6, [6, 6, 0, 0]);
+    ctx.fill();
+  });
 }
 
 /**
@@ -757,6 +823,7 @@ function render() {
   ctx.save();
   ctx.translate(-Math.round(state.camera.x), 0);
   drawGround();
+  drawDecorations();
   drawPlatforms();
   drawSigns();
   drawObstacles();
