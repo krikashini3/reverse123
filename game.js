@@ -208,6 +208,14 @@ function update(dt) {
     }
   }
 
+  // Keep player within vertical top boundary
+  if (player.y < 0) {
+    player.y = 0;
+    if (player.vy < 0) {
+      player.vy = 0;
+    }
+  }
+
   // Ground landing
   if (player.y + player.height >= environment.ground.y) {
     player.y = environment.ground.y - player.height;
