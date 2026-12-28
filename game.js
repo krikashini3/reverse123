@@ -3,13 +3,14 @@ const ctx = canvas.getContext('2d');
 
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
+const LEVEL_WIDTH = 2400;
 
 // Environment definition
 const environment = {
   ground: {
     x: 0,
     y: GAME_HEIGHT - 64,
-    width: GAME_WIDTH,
+    width: LEVEL_WIDTH,
     height: 64,
   },
   platforms: [
@@ -18,14 +19,26 @@ const environment = {
     { x: 530, y: 290, width: 170, height: 20 },
     { x: 260, y: 215, width: 150, height: 20 },
     { x: 60, y: 150, width: 130, height: 20 },
+    { x: 780, y: 410, width: 170, height: 20 },
+    { x: 1020, y: 335, width: 160, height: 20 },
+    { x: 1260, y: 260, width: 180, height: 20 },
+    { x: 1520, y: 350, width: 160, height: 20 },
+    { x: 1760, y: 280, width: 170, height: 20 },
+    { x: 2010, y: 210, width: 180, height: 20 },
   ],
   obstacles: [
     // Ground spikes
     { type: 'spikes', x: 260, y: GAME_HEIGHT - 64, width: 48, height: 20 },
     { type: 'spikes', x: 590, y: GAME_HEIGHT - 64, width: 64, height: 20 },
+    { type: 'spikes', x: 940, y: GAME_HEIGHT - 64, width: 64, height: 20 },
+    { type: 'spikes', x: 1420, y: GAME_HEIGHT - 64, width: 64, height: 20 },
+    { type: 'spikes', x: 1900, y: GAME_HEIGHT - 64, width: 80, height: 20 },
     // Solid crate obstacles
     { type: 'crate', x: 430, y: GAME_HEIGHT - 104, width: 40, height: 40 },
-    { type: 'crate', x: 610, y: 230, width: 36, height: 40 },
+    { type: 'crate', x: 610, y: 250, width: 36, height: 40 },
+    { type: 'crate', x: 1120, y: GAME_HEIGHT - 104, width: 40, height: 40 },
+    { type: 'crate', x: 1600, y: 310, width: 36, height: 40 },
+    { type: 'crate', x: 2100, y: 170, width: 40, height: 40 },
   ],
   clouds: [
     { x: 100, y: 80, scale: 1.0, speed: 14 },
@@ -38,6 +51,10 @@ const environment = {
 const state = {
   lastTime: 0,
   fps: 0,
+  camera: {
+    x: 0,
+    lerp: 8,
+  },
   controlsReversed: false,
   reverseInterval: 5, // seconds between control switches
   reverseTimer: 5,
@@ -173,12 +190,12 @@ function update(dt) {
 
   player.x += player.vx * dt;
 
-  // Keep player within horizontal canvas bounds
+  // Keep player within horizontal level bounds
   if (player.x < 0) {
     player.x = 0;
     player.vx = 0;
-  } else if (player.x + player.width > GAME_WIDTH) {
-    player.x = GAME_WIDTH - player.width;
+  } else if (player.x + player.width > LEVEL_WIDTH) {
+    player.x = LEVEL_WIDTH - player.width;
     player.vx = 0;
   }
 
@@ -271,6 +288,17 @@ function update(dt) {
     }
   }
 
+  // Smoothly scroll camera to keep player centered within level bounds
+  const targetCameraX = Math.max(
+    0,
+    Math.min(
+      LEVEL_WIDTH - GAME_WIDTH,
+      player.x + player.width / 2 - GAME_WIDTH / 2
+    )
+  );
+  state.camera.x +=
+    (targetCameraX - state.camera.x) * Math.min(1, state.camera.lerp * dt);
+
   for (const cloud of environment.clouds) {
     cloud.x += cloud.speed * dt;
     if (cloud.x - 60 > GAME_WIDTH) {
@@ -302,6 +330,17 @@ function drawBackground() {
 
   // Clouds
   ctx.fillStyle = 'rgba(248, 250, 252, 0.14)';
+  // Smoothly scroll camera to keep player centered within level bounds
+  const targetCameraX = Math.max(
+    0,
+    Math.min(
+      LEVEL_WIDTH - GAME_WIDTH,
+      player.x + player.width / 2 - GAME_WIDTH / 2
+    )
+  );
+  state.camera.x +=
+    (targetCameraX - state.camera.x) * Math.min(1, state.camera.lerp * dt);
+
   for (const cloud of environment.clouds) {
     const r = 20 * cloud.scale;
     ctx.beginPath();
@@ -421,10 +460,15 @@ function drawPlayer() {
  */
 function render() {
   drawBackground();
+
+  // World-space rendering with camera scroll
+  ctx.save();
+  ctx.translate(-Math.round(state.camera.x), 0);
   drawGround();
   drawPlatforms();
   drawObstacles();
   drawPlayer();
+  ctx.restore();
 
   // Screen flash effect on control switch
   if (state.effect.flashAlpha > 0) {
