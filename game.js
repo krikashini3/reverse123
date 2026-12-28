@@ -40,6 +40,12 @@ const environment = {
     { type: 'crate', x: 1600, y: 290, width: 36, height: 40 },
     { type: 'crate', x: 2040, y: 210, width: 40, height: 40 },
   ],
+  finish: {
+    x: 2240,
+    y: GAME_HEIGHT - 64 - 80,
+    width: 40,
+    height: 80,
+  },
   clouds: [
     { x: 100, y: 80, scale: 1.0, speed: 14 },
     { x: 380, y: 120, scale: 0.8, speed: 10 },
@@ -51,6 +57,7 @@ const environment = {
 const state = {
   lastTime: 0,
   fps: 0,
+  levelCompleted: false,
   camera: {
     x: 0,
     lerp: 8,
@@ -100,6 +107,10 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     state.keys.jump = true;
   }
+  if ((e.code === 'KeyR' || e.code === 'Enter') && state.levelCompleted) {
+    state.levelCompleted = false;
+    resetPlayer();
+  }
 });
 
 window.addEventListener('keyup', (e) => {
@@ -144,6 +155,10 @@ function resetPlayer() {
  */
 function update(dt) {
   const { player, keys } = state;
+
+  if (state.levelCompleted) {
+    return;
+  }
 
   // Periodic reverse-controls timer
   state.reverseTimer -= dt;
@@ -286,6 +301,13 @@ function update(dt) {
       resetPlayer();
       break;
     }
+  }
+
+  // Finish point collision
+  if (rectsOverlap(player, environment.finish)) {
+    state.levelCompleted = true;
+    player.vx = 0;
+    player.vy = 0;
   }
 
   // Smoothly scroll camera to keep player centered within level bounds
@@ -443,6 +465,30 @@ function drawObstacles() {
 }
 
 /**
+ * Draw the finish flag/portal at the end of the level.
+ */
+function drawFinish() {
+  const { finish } = environment;
+
+  // Flagpole
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(finish.x + 6, finish.y, 6, finish.height);
+
+  // Flag
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.moveTo(finish.x + 12, finish.y + 4);
+  ctx.lineTo(finish.x + finish.width, finish.y + 18);
+  ctx.lineTo(finish.x + 12, finish.y + 32);
+  ctx.closePath();
+  ctx.fill();
+
+  // Base
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(finish.x, finish.y + finish.height - 8, 18, 8);
+}
+
+/**
  * Draw the player sprite.
  */
 function drawPlayer() {
@@ -494,6 +540,7 @@ function render() {
   drawPlatforms();
   drawSigns();
   drawObstacles();
+  drawFinish();
   drawPlayer();
   ctx.restore();
 
@@ -530,6 +577,27 @@ function render() {
     16,
     52
   );
+
+  // Level completed overlay
+  if (state.levelCompleted) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 42px system-ui, -apple-system, sans-serif';
+    ctx.fillText('LEVEL COMPLETED!', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 12);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '18px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      'Press R or Enter to play again',
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 + 28
+    );
+    ctx.restore();
+  }
 }
 
 /**
