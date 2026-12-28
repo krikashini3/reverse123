@@ -37,13 +37,60 @@ const environment = {
 const state = {
   lastTime: 0,
   fps: 0,
+  keys: {
+    left: false,
+    right: false,
+  },
+  player: {
+    x: 60,
+    y: environment.ground.y - 48,
+    width: 32,
+    height: 48,
+    vx: 0,
+    vy: 0,
+    speed: 240,
+    facing: 1, // 1 = right, -1 = left
+  },
 };
+
+// Keyboard input listeners
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+});
 
 /**
  * Update game state.
  * @param {number} dt - Delta time in seconds since the last frame.
  */
 function update(dt) {
+  const { player, keys } = state;
+
+  // Horizontal movement
+  player.vx = 0;
+  if (keys.left) {
+    player.vx = -player.speed;
+    player.facing = -1;
+  }
+  if (keys.right) {
+    player.vx = player.speed;
+    player.facing = 1;
+  }
+
+  player.x += player.vx * dt;
+
+  // Keep player within horizontal canvas bounds
+  if (player.x < 0) {
+    player.x = 0;
+  } else if (player.x + player.width > GAME_WIDTH) {
+    player.x = GAME_WIDTH - player.width;
+  }
+
   for (const cloud of environment.clouds) {
     cloud.x += cloud.speed * dt;
     if (cloud.x - 60 > GAME_WIDTH) {
@@ -151,6 +198,36 @@ function drawObstacles() {
 }
 
 /**
+ * Draw the player sprite.
+ */
+function drawPlayer() {
+  const { player } = state;
+  const { x, y, width, height, facing } = player;
+
+  // Body
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.roundRect(x, y + 12, width, height - 18, 6);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = '#bae6fd';
+  ctx.beginPath();
+  ctx.roundRect(x + 2, y, width - 4, 20, 6);
+  ctx.fill();
+
+  // Visor / eyes facing movement direction
+  ctx.fillStyle = '#0f172a';
+  const eyeX = facing === 1 ? x + width - 13 : x + 5;
+  ctx.fillRect(eyeX, y + 6, 8, 5);
+
+  // Boots
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(x + 3, y + height - 8, 10, 8);
+  ctx.fillRect(x + width - 13, y + height - 8, 10, 8);
+}
+
+/**
  * Render the current frame to the canvas.
  */
 function render() {
@@ -158,6 +235,7 @@ function render() {
   drawGround();
   drawPlatforms();
   drawObstacles();
+  drawPlayer();
 
   // Draw HUD
   ctx.fillStyle = '#f8fafc';
