@@ -181,6 +181,7 @@ const state = {
     jumpForce: -560,
     onGround: true,
     facing: 1, // 1 = right, -1 = left
+    animTime: 0,
   },
 };
 
@@ -278,6 +279,8 @@ function loadLevel(index) {
   state.controlsReversed = false;
   state.reverseInterval = level.reverseInterval;
   state.reverseTimer = level.reverseInterval;
+  state.effect.flashAlpha = 0;
+  state.effect.bannerTimer = 0;
   state.camera.x = 0;
 
   environment.ground.width = level.width;
@@ -351,6 +354,13 @@ function update(dt) {
   }
 
   player.x += player.vx * dt;
+
+  // Advance running animation timer when moving on ground
+  if (player.onGround && Math.abs(player.vx) > 20) {
+    player.animTime += dt * 12;
+  } else {
+    player.animTime = 0;
+  }
 
   // Keep player within horizontal level bounds
   if (player.x < 0) {
@@ -727,10 +737,14 @@ function drawPlayer() {
   const eyeX = facing === 1 ? x + width - 13 : x + 5;
   ctx.fillRect(eyeX, y + 6, 8, 5);
 
-  // Boots
+  // Boots (animated stride when running)
+  const stride =
+    player.onGround && Math.abs(player.vx) > 20
+      ? Math.sin(player.animTime) * 3
+      : 0;
   ctx.fillStyle = '#0284c7';
-  ctx.fillRect(x + 3, y + height - 8, 10, 8);
-  ctx.fillRect(x + width - 13, y + height - 8, 10, 8);
+  ctx.fillRect(x + 3 + stride, y + height - 8, 10, 8);
+  ctx.fillRect(x + width - 13 - stride, y + height - 8, 10, 8);
 }
 
 /**
