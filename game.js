@@ -14,31 +14,31 @@ const environment = {
     height: 64,
   },
   platforms: [
-    { x: 90, y: 440, width: 150, height: 20 },
-    { x: 300, y: 365, width: 165, height: 20 },
-    { x: 530, y: 290, width: 170, height: 20 },
-    { x: 260, y: 215, width: 150, height: 20 },
-    { x: 60, y: 150, width: 130, height: 20 },
-    { x: 780, y: 410, width: 170, height: 20 },
-    { x: 1020, y: 335, width: 160, height: 20 },
-    { x: 1260, y: 260, width: 180, height: 20 },
-    { x: 1520, y: 350, width: 160, height: 20 },
-    { x: 1760, y: 280, width: 170, height: 20 },
-    { x: 2010, y: 210, width: 180, height: 20 },
+    // Tutorial zone (easy, wide, low steps)
+    { x: 240, y: 465, width: 180, height: 20 },
+    { x: 470, y: 400, width: 180, height: 20 },
+    { x: 700, y: 335, width: 180, height: 20 },
+    // Main level platforms
+    { x: 960, y: 380, width: 165, height: 20 },
+    { x: 1200, y: 300, width: 170, height: 20 },
+    { x: 1450, y: 230, width: 160, height: 20 },
+    { x: 1690, y: 330, width: 170, height: 20 },
+    { x: 1940, y: 250, width: 180, height: 20 },
+  ],
+  signs: [
+    { x: 80, y: GAME_HEIGHT - 110, text: 'Move: A / D or ← / →' },
+    { x: 265, y: 425, text: 'Jump: Space / W / ↑' },
+    { x: 495, y: 360, text: 'Watch timer: Controls Reverse!' },
   ],
   obstacles: [
-    // Ground spikes
-    { type: 'spikes', x: 260, y: GAME_HEIGHT - 64, width: 48, height: 20 },
-    { type: 'spikes', x: 590, y: GAME_HEIGHT - 64, width: 64, height: 20 },
+    // Ground spikes (placed after the tutorial zone)
     { type: 'spikes', x: 940, y: GAME_HEIGHT - 64, width: 64, height: 20 },
     { type: 'spikes', x: 1420, y: GAME_HEIGHT - 64, width: 64, height: 20 },
     { type: 'spikes', x: 1900, y: GAME_HEIGHT - 64, width: 80, height: 20 },
     // Solid crate obstacles
-    { type: 'crate', x: 430, y: GAME_HEIGHT - 104, width: 40, height: 40 },
-    { type: 'crate', x: 610, y: 250, width: 36, height: 40 },
     { type: 'crate', x: 1120, y: GAME_HEIGHT - 104, width: 40, height: 40 },
-    { type: 'crate', x: 1600, y: 310, width: 36, height: 40 },
-    { type: 'crate', x: 2100, y: 170, width: 40, height: 40 },
+    { type: 'crate', x: 1600, y: 290, width: 36, height: 40 },
+    { type: 'crate', x: 2040, y: 210, width: 40, height: 40 },
   ],
   clouds: [
     { x: 100, y: 80, scale: 1.0, speed: 14 },
@@ -365,6 +365,32 @@ function drawGround() {
 }
 
 /**
+ * Draw tutorial signs in world space.
+ */
+function drawSigns() {
+  ctx.save();
+  ctx.font = '14px system-ui, -apple-system, sans-serif';
+  for (const sign of environment.signs) {
+    const paddingX = 10;
+    const textWidth = ctx.measureText(sign.text).width;
+    const boxWidth = textWidth + paddingX * 2;
+    const boxHeight = 28;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(sign.x, sign.y, boxWidth, boxHeight, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(sign.text, sign.x + paddingX, sign.y + 19);
+  }
+  ctx.restore();
+}
+
+/**
  * Draw elevated platforms.
  */
 function drawPlatforms() {
@@ -466,6 +492,7 @@ function render() {
   ctx.translate(-Math.round(state.camera.x), 0);
   drawGround();
   drawPlatforms();
+  drawSigns();
   drawObstacles();
   drawPlayer();
   ctx.restore();
