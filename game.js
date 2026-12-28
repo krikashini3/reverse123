@@ -74,6 +74,40 @@ const levels = [
       { type: 'crate', x: 1075, y: 260, width: 32, height: 40 },
       { type: 'crate', x: 1745, y: 220, width: 32, height: 40 },
       { type: 'crate', x: 2420, y: 180, width: 32, height: 40 },
+      // Moving patrol hazards (competing horizontal & vertical patterns)
+      {
+        type: 'patrol',
+        x: 700,
+        y: 255,
+        width: 28,
+        height: 28,
+        minX: 620,
+        maxX: 900,
+        speed: 140,
+        dir: 1,
+      },
+      {
+        type: 'patrol',
+        x: 1360,
+        y: 180,
+        width: 28,
+        height: 28,
+        minX: 1260,
+        maxX: 1560,
+        speed: 175,
+        dir: -1,
+      },
+      {
+        type: 'patrol',
+        x: 1960,
+        y: 150,
+        width: 28,
+        height: 28,
+        minY: 130,
+        maxY: 280,
+        speed: 120,
+        dir: 1,
+      },
     ],
     finish: {
       x: 2660,
@@ -366,18 +400,49 @@ function update(dt) {
     player.onGround = true;
   }
 
-  // Hazard collision (spikes)
+  // Update moving patrol hazards
   for (const obstacle of environment.obstacles) {
-    if (obstacle.type !== 'spikes') continue;
-    const spikeBox = {
-      x: obstacle.x + 4,
-      y: obstacle.y - obstacle.height + 4,
-      width: obstacle.width - 8,
-      height: obstacle.height - 4,
-    };
-    if (rectsOverlap(player, spikeBox)) {
-      resetPlayer();
-      break;
+    if (obstacle.type !== 'patrol') continue;
+    if (obstacle.minX !== undefined && obstacle.maxX !== undefined) {
+      obstacle.x += obstacle.speed * obstacle.dir * dt;
+      if (obstacle.x >= obstacle.maxX) {
+        obstacle.x = obstacle.maxX;
+        obstacle.dir = -1;
+      } else if (obstacle.x <= obstacle.minX) {
+        obstacle.x = obstacle.minX;
+        obstacle.dir = 1;
+      }
+    }
+    if (obstacle.minY !== undefined && obstacle.maxY !== undefined) {
+      obstacle.y += obstacle.speed * obstacle.dir * dt;
+      if (obstacle.y >= obstacle.maxY) {
+        obstacle.y = obstacle.maxY;
+        obstacle.dir = -1;
+      } else if (obstacle.y <= obstacle.minY) {
+        obstacle.y = obstacle.minY;
+        obstacle.dir = 1;
+      }
+    }
+  }
+
+  // Hazard collision (spikes & moving patrol hazards)
+  for (const obstacle of environment.obstacles) {
+    if (obstacle.type === 'spikes') {
+      const spikeBox = {
+        x: obstacle.x + 4,
+        y: obstacle.y - obstacle.height + 4,
+        width: obstacle.width - 8,
+        height: obstacle.height - 4,
+      };
+      if (rectsOverlap(player, spikeBox)) {
+        resetPlayer();
+        break;
+      }
+    } else if (obstacle.type === 'patrol') {
+      if (rectsOverlap(player, obstacle)) {
+        resetPlayer();
+        break;
+      }
     }
   }
 
@@ -538,6 +603,24 @@ function drawObstacles() {
       ctx.moveTo(obstacle.x + obstacle.width - 4, obstacle.y + 4);
       ctx.lineTo(obstacle.x + 4, obstacle.y + obstacle.height - 4);
       ctx.stroke();
+    } else if (obstacle.type === 'patrol') {
+      const cx = obstacle.x + obstacle.width / 2;
+      const cy = obstacle.y + obstacle.height / 2;
+      const r = obstacle.width / 2;
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fda4af';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 }
