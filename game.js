@@ -4,18 +4,39 @@ const ctx = canvas.getContext('2d');
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
 
+// Environment definition
+const environment = {
+  ground: {
+    x: 0,
+    y: GAME_HEIGHT - 64,
+    width: GAME_WIDTH,
+    height: 64,
+  },
+  platforms: [
+    { x: 90, y: 430, width: 150, height: 20 },
+    { x: 310, y: 350, width: 170, height: 20 },
+    { x: 550, y: 270, width: 160, height: 20 },
+    { x: 240, y: 200, width: 140, height: 20 },
+  ],
+  obstacles: [
+    // Ground spikes
+    { type: 'spikes', x: 260, y: GAME_HEIGHT - 64, width: 48, height: 20 },
+    { type: 'spikes', x: 590, y: GAME_HEIGHT - 64, width: 64, height: 20 },
+    // Solid crate obstacles
+    { type: 'crate', x: 430, y: GAME_HEIGHT - 104, width: 40, height: 40 },
+    { type: 'crate', x: 610, y: 230, width: 36, height: 40 },
+  ],
+  clouds: [
+    { x: 100, y: 80, scale: 1.0, speed: 14 },
+    { x: 380, y: 120, scale: 0.8, speed: 10 },
+    { x: 650, y: 65, scale: 1.1, speed: 16 },
+  ],
+};
+
 // Game state
 const state = {
   lastTime: 0,
   fps: 0,
-  player: {
-    x: GAME_WIDTH / 2 - 20,
-    y: GAME_HEIGHT / 2 - 20,
-    size: 40,
-    vx: 180,
-    vy: 140,
-    color: '#38bdf8',
-  },
 };
 
 /**
@@ -23,26 +44,109 @@ const state = {
  * @param {number} dt - Delta time in seconds since the last frame.
  */
 function update(dt) {
-  const { player } = state;
-
-  player.x += player.vx * dt;
-  player.y += player.vy * dt;
-
-  // Bounce off canvas edges
-  if (player.x <= 0) {
-    player.x = 0;
-    player.vx *= -1;
-  } else if (player.x + player.size >= GAME_WIDTH) {
-    player.x = GAME_WIDTH - player.size;
-    player.vx *= -1;
+  for (const cloud of environment.clouds) {
+    cloud.x += cloud.speed * dt;
+    if (cloud.x - 60 > GAME_WIDTH) {
+      cloud.x = -80;
+    }
   }
+}
 
-  if (player.y <= 0) {
-    player.y = 0;
-    player.vy *= -1;
-  } else if (player.y + player.size >= GAME_HEIGHT) {
-    player.y = GAME_HEIGHT - player.size;
-    player.vy *= -1;
+/**
+ * Draw the sky, distant hills, and drifting clouds.
+ */
+function drawBackground() {
+  const skyGradient = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+  skyGradient.addColorStop(0, '#0f172a');
+  skyGradient.addColorStop(0.65, '#1e3a5f');
+  skyGradient.addColorStop(1, '#334155');
+  ctx.fillStyle = skyGradient;
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  // Distant hills
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(0, GAME_HEIGHT - 64);
+  ctx.quadraticCurveTo(140, 390, 290, GAME_HEIGHT - 64);
+  ctx.quadraticCurveTo(450, 360, 620, GAME_HEIGHT - 64);
+  ctx.quadraticCurveTo(720, 410, GAME_WIDTH, GAME_HEIGHT - 64);
+  ctx.closePath();
+  ctx.fill();
+
+  // Clouds
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.14)';
+  for (const cloud of environment.clouds) {
+    const r = 20 * cloud.scale;
+    ctx.beginPath();
+    ctx.arc(cloud.x, cloud.y, r, 0, Math.PI * 2);
+    ctx.arc(cloud.x + r * 0.9, cloud.y - r * 0.25, r * 0.8, 0, Math.PI * 2);
+    ctx.arc(cloud.x + r * 1.8, cloud.y, r * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Draw the ground with a grass top layer.
+ */
+function drawGround() {
+  const { ground } = environment;
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(ground.x, ground.y, ground.width, ground.height);
+
+  // Top grass/trim
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(ground.x, ground.y, ground.width, 10);
+}
+
+/**
+ * Draw elevated platforms.
+ */
+function drawPlatforms() {
+  for (const platform of environment.platforms) {
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+
+    // Top highlight
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(platform.x, platform.y, platform.width, 5);
+  }
+}
+
+/**
+ * Draw obstacles (spikes and crates).
+ */
+function drawObstacles() {
+  for (const obstacle of environment.obstacles) {
+    if (obstacle.type === 'spikes') {
+      const spikeCount = Math.floor(obstacle.width / 16);
+      const spikeWidth = obstacle.width / spikeCount;
+      ctx.fillStyle = '#ef4444';
+
+      for (let i = 0; i < spikeCount; i++) {
+        const sx = obstacle.x + i * spikeWidth;
+        ctx.beginPath();
+        ctx.moveTo(sx, obstacle.y);
+        ctx.lineTo(sx + spikeWidth / 2, obstacle.y - obstacle.height);
+        ctx.lineTo(sx + spikeWidth, obstacle.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (obstacle.type === 'crate') {
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(obstacle.x + 1, obstacle.y + 1, obstacle.width - 2, obstacle.height - 2);
+
+      // Cross brace
+      ctx.beginPath();
+      ctx.moveTo(obstacle.x + 4, obstacle.y + 4);
+      ctx.lineTo(obstacle.x + obstacle.width - 4, obstacle.y + obstacle.height - 4);
+      ctx.moveTo(obstacle.x + obstacle.width - 4, obstacle.y + 4);
+      ctx.lineTo(obstacle.x + 4, obstacle.y + obstacle.height - 4);
+      ctx.stroke();
+    }
   }
 }
 
@@ -50,14 +154,10 @@ function update(dt) {
  * Render the current frame to the canvas.
  */
 function render() {
-  // Clear screen
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
-  // Draw player
-  const { player } = state;
-  ctx.fillStyle = player.color;
-  ctx.fillRect(player.x, player.y, player.size, player.size);
+  drawBackground();
+  drawGround();
+  drawPlatforms();
+  drawObstacles();
 
   // Draw HUD
   ctx.fillStyle = '#f8fafc';
