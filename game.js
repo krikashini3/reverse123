@@ -49,19 +49,32 @@ const state = {
     vx: 0,
     vy: 0,
     speed: 240,
+    accel: 1800,
+    decel: 2000,
     facing: 1, // 1 = right, -1 = left
   },
 };
 
 // Keyboard input listeners
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    e.preventDefault();
+    state.keys.left = true;
+  }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+    e.preventDefault();
+    state.keys.right = true;
+  }
 });
 
 window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+});
+
+window.addEventListener('blur', () => {
+  state.keys.left = false;
+  state.keys.right = false;
 });
 
 /**
@@ -71,15 +84,23 @@ window.addEventListener('keyup', (e) => {
 function update(dt) {
   const { player, keys } = state;
 
-  // Horizontal movement
-  player.vx = 0;
-  if (keys.left) {
-    player.vx = -player.speed;
-    player.facing = -1;
-  }
-  if (keys.right) {
-    player.vx = player.speed;
-    player.facing = 1;
+  // Smooth horizontal movement with acceleration and deceleration
+  const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+
+  if (moveDir !== 0) {
+    player.facing = moveDir;
+    player.vx += moveDir * player.accel * dt;
+    if (Math.abs(player.vx) > player.speed) {
+      player.vx = moveDir * player.speed;
+    }
+  } else {
+    // Apply deceleration when no horizontal key is pressed
+    const decelStep = player.decel * dt;
+    if (Math.abs(player.vx) <= decelStep) {
+      player.vx = 0;
+    } else {
+      player.vx -= Math.sign(player.vx) * decelStep;
+    }
   }
 
   player.x += player.vx * dt;
