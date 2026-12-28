@@ -38,6 +38,9 @@ const environment = {
 const state = {
   lastTime: 0,
   fps: 0,
+  controlsReversed: false,
+  reverseInterval: 5, // seconds between control switches
+  reverseTimer: 5,
   keys: {
     left: false,
     right: false,
@@ -119,8 +122,16 @@ function resetPlayer() {
 function update(dt) {
   const { player, keys } = state;
 
+  // Periodic reverse-controls timer
+  state.reverseTimer -= dt;
+  if (state.reverseTimer <= 0) {
+    state.controlsReversed = !state.controlsReversed;
+    state.reverseTimer += state.reverseInterval;
+  }
+
   // Smooth horizontal movement with acceleration and deceleration
-  const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const rawDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const moveDir = state.controlsReversed ? -rawDir : rawDir;
 
   if (moveDir !== 0) {
     player.facing = moveDir;
@@ -388,6 +399,14 @@ function render() {
   ctx.fillStyle = '#f8fafc';
   ctx.font = '16px system-ui, -apple-system, sans-serif';
   ctx.fillText(`FPS: ${Math.round(state.fps)}`, 16, 28);
+
+  const statusText = state.controlsReversed ? 'REVERSED' : 'NORMAL';
+  ctx.fillStyle = state.controlsReversed ? '#f87171' : '#4ade80';
+  ctx.fillText(
+    `Controls: ${statusText} (${state.reverseTimer.toFixed(1)}s)`,
+    16,
+    52
+  );
 }
 
 /**
