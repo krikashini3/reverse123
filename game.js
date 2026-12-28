@@ -40,6 +40,7 @@ const state = {
   keys: {
     left: false,
     right: false,
+    jump: false,
   },
   player: {
     x: 60,
@@ -51,6 +52,9 @@ const state = {
     speed: 240,
     accel: 1800,
     decel: 2000,
+    gravity: 1400,
+    jumpForce: -560,
+    onGround: true,
     facing: 1, // 1 = right, -1 = left
   },
 };
@@ -65,16 +69,22 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     state.keys.right = true;
   }
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    e.preventDefault();
+    state.keys.jump = true;
+  }
 });
 
 window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.jump = false;
 });
 
 window.addEventListener('blur', () => {
   state.keys.left = false;
   state.keys.right = false;
+  state.keys.jump = false;
 });
 
 /**
@@ -108,8 +118,48 @@ function update(dt) {
   // Keep player within horizontal canvas bounds
   if (player.x < 0) {
     player.x = 0;
+    player.vx = 0;
   } else if (player.x + player.width > GAME_WIDTH) {
     player.x = GAME_WIDTH - player.width;
+    player.vx = 0;
+  }
+
+  // Jumping
+  if (keys.jump && player.onGround) {
+    player.vy = player.jumpForce;
+    player.onGround = false;
+  }
+
+  // Gravity & falling
+  const prevBottom = player.y + player.height;
+  player.vy += player.gravity * dt;
+  player.y += player.vy * dt;
+  player.onGround = false;
+
+  // Platform landing (one-way from above)
+  if (player.vy >= 0) {
+    for (const platform of environment.platforms) {
+      const overlapsX =
+        player.x + player.width > platform.x &&
+        player.x < platform.x + platform.width;
+      const crossedTop =
+        prevBottom <= platform.y &&
+        player.y + player.height >= platform.y;
+
+      if (overlapsX && crossedTop) {
+        player.y = platform.y - player.height;
+        player.vy = 0;
+        player.onGround = true;
+        break;
+      }
+    }
+  }
+
+  // Ground landing
+  if (player.y + player.height >= environment.ground.y) {
+    player.y = environment.ground.y - player.height;
+    player.vy = 0;
+    player.onGround = true;
   }
 
   for (const cloud of environment.clouds) {
