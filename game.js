@@ -143,9 +143,9 @@ const environment = {
 const state = {
   lastTime: 0,
   fps: 0,
+  gamePhase: 'start', // 'start' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
   currentLevelIndex: 0,
   levelWidth: levels[0].width,
-  levelCompleted: false,
   score: 0,
   maxProgressX: 60,
   timeRemaining: levels[0].timeLimit,
@@ -196,14 +196,33 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
+    if (state.gamePhase === 'start' && e.code === 'Space') {
+      state.gamePhase = 'playing';
+      return;
+    }
     state.keys.jump = true;
   }
-  if ((e.code === 'KeyR' || e.code === 'Enter') && state.levelCompleted) {
-    const nextIndex =
-      state.currentLevelIndex + 1 < levels.length
-        ? state.currentLevelIndex + 1
-        : 0;
-    loadLevel(nextIndex);
+  if (e.code === 'Enter' && state.gamePhase === 'start') {
+    state.gamePhase = 'playing';
+  }
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (state.gamePhase === 'playing') {
+      state.gamePhase = 'paused';
+    } else if (state.gamePhase === 'paused') {
+      state.gamePhase = 'playing';
+    }
+  }
+  if (e.code === 'KeyR' || e.code === 'Enter') {
+    if (state.gamePhase === 'levelComplete') {
+      loadLevel(state.currentLevelIndex + 1);
+      state.gamePhase = 'playing';
+    } else if (state.gamePhase === 'victory') {
+      loadLevel(0);
+      state.gamePhase = 'playing';
+    } else if (state.gamePhase === 'gameOver') {
+      loadLevel(state.currentLevelIndex);
+      state.gamePhase = 'playing';
+    }
   }
 });
 
@@ -251,7 +270,6 @@ function loadLevel(index) {
   const level = levels[index];
   state.currentLevelIndex = index;
   state.levelWidth = level.width;
-  state.levelCompleted = false;
   state.maxProgressX = 60;
   state.timeRemaining = level.timeLimit;
   if (index === 0) {
@@ -278,14 +296,14 @@ function loadLevel(index) {
 function update(dt) {
   const { player, keys } = state;
 
-  if (state.levelCompleted) {
+  if (state.gamePhase !== 'playing') {
     return;
   }
 
   // Level countdown timer
   state.timeRemaining = Math.max(0, state.timeRemaining - dt);
   if (state.timeRemaining <= 0) {
-    loadLevel(state.currentLevelIndex);
+    state.gamePhase = 'gameOver';
     return;
   }
 
@@ -452,12 +470,12 @@ function update(dt) {
         height: obstacle.height - 4,
       };
       if (rectsOverlap(player, spikeBox)) {
-        resetPlayer();
+        state.gamePhase = 'gameOver';
         break;
       }
     } else if (obstacle.type === 'patrol') {
       if (rectsOverlap(player, obstacle)) {
-        resetPlayer();
+        state.gamePhase = 'gameOver';
         break;
       }
     }
@@ -471,10 +489,13 @@ function update(dt) {
 
   // Finish point collision
   if (rectsOverlap(player, environment.finish)) {
-    state.levelCompleted = true;
     state.score += 500 + Math.round(state.timeRemaining) * 10;
     player.vx = 0;
     player.vy = 0;
+    state.gamePhase =
+      state.currentLevelIndex + 1 < levels.length
+        ? 'levelComplete'
+        : 'victory';
   }
 
   // Smoothly scroll camera to keep player centered within level bounds
@@ -774,27 +795,91 @@ function render() {
   );
   ctx.restore();
 
-  // Level completed overlay
-  if (state.levelCompleted) {
-    const hasNextLevel = state.currentLevelIndex + 1 < levels.length;
+  // Game phase overlays (Start, Pause, Level Complete, Victory, Game Over)
+  if (state.gamePhase !== 'playing') {
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#4ade80';
-    ctx.font = 'bold 42px system-ui, -apple-system, sans-serif';
-    ctx.fillText('LEVEL COMPLETED!', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 12);
 
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '18px system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      hasNextLevel
-        ? 'Press R or Enter for Level 2'
-        : 'All levels complete! Press R or Enter to play again',
-      GAME_WIDTH / 2,
-      GAME_HEIGHT / 2 + 28
-    );
+    if (state.gamePhase === 'start') {
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 42px system-ui, -apple-system, sans-serif';
+      ctx.fillText('REVERSE PLATFORMER', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 48);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '17px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        'Move: A/D or ←/→   |   Jump: Space/W/↑   |   Pause: P/Esc',
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 - 4
+      );
+
+      ctx.fillStyle = '#4ade80';
+      ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        'Press Enter or Space to Start',
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 + 44
+      );
+    } else if (state.gamePhase === 'paused') {
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 42px system-ui, -apple-system, sans-serif';
+      ctx.fillText('PAUSED', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 12);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '18px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        'Press P or Esc to Resume',
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 + 28
+      );
+    } else if (state.gamePhase === 'levelComplete') {
+      ctx.fillStyle = '#4ade80';
+      ctx.font = 'bold 42px system-ui, -apple-system, sans-serif';
+      ctx.fillText('LEVEL COMPLETED!', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 12);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '18px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        'Press R or Enter for Level 2',
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 + 28
+      );
+    } else if (state.gamePhase === 'victory') {
+      ctx.fillStyle = '#4ade80';
+      ctx.font = 'bold 44px system-ui, -apple-system, sans-serif';
+      ctx.fillText('VICTORY!', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 28);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        `Final Score: ${state.score}`,
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 + 12
+      );
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '18px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        'Press R or Enter to Play Again',
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 + 48
+      );
+    } else if (state.gamePhase === 'gameOver') {
+      ctx.fillStyle = '#f87171';
+      ctx.font = 'bold 44px system-ui, -apple-system, sans-serif';
+      ctx.fillText('GAME OVER', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 16);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '18px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        'Press R or Enter to Retry Level',
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2 + 28
+      );
+    }
+
     ctx.restore();
   }
 }
